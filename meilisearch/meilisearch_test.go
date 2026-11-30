@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/pckt-sh/protokv/internal/testpb"
+	"github.com/tidwall/gjson"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -72,5 +73,32 @@ func TestRegisterOperation(t *testing.T) {
 
 	if got := (Operation{Name: "missing"}).Apply("abc"); got != "abc" {
 		t.Errorf("unknown operations should be a no-op, got: %v", got)
+	}
+}
+
+func TestRegisterFieldFunc(t *testing.T) {
+	RegisterFieldFunc("sku_function", func(doc gjson.Result) any {
+		return doc.Get("title").String() + "-" + doc.Get("sku").String() + "-" + doc.Get("rank.rank").String()
+	})
+
+	msg := &testpb.Product{Title: "One", Sku: "A1/B2", Rank: &testpb.ProductRank{Rank: 7}}
+	fields := []Field{
+		{Name: "sku", JSONPath: "sku_function"},
+		{Name: "sku_parts", JSONPath: "sku_function", Operations: []Operation{{"split", "/"}}},
+		{Name: "title", JSONPath: "title"},
+	}
+
+	doc, err := Document(msg, fields, protojson.MarshalOptions{UseProtoNames: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expected := map[string]any{
+		"sku":       "One-A1/B2-7",
+		"sku_parts": []string{"One-A1", "B2-7", "One-A1/B2-7"},
+		"title":     "One",
+	}
+	if !reflect.DeepEqual(doc, expected) {
+		t.Errorf("wrong document\nexpected: %#v\ngot:      %#v", expected, doc)
 	}
 }

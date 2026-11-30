@@ -177,13 +177,7 @@ func Document(msg proto.Message, fields []Field, opts protojson.MarshalOptions) 
 	doc := make(map[string]any, len(fields))
 	gj := gjson.ParseBytes(b)
 	for _, field := range fields {
-		v := gj.Get(field.JSONPath).Value()
-
-		for _, op := range field.Operations {
-			v = op.Apply(v)
-		}
-
-		doc[field.Name] = v
+		doc[field.Name] = field.Value(gj)
 	}
 
 	return doc, nil

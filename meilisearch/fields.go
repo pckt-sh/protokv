@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	meilisearchv1 "github.com/pckt-sh/protokv/gen/go/protokv/meilisearch/v1"
+	"github.com/tidwall/gjson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -12,7 +13,14 @@ import (
 // OperationFunc transforms a field value, arg is the text after `=`
 type OperationFunc func(value any, arg string) any
 
-var operations sync.Map
+// FieldFunc computes a field value from the whole document, the
+// protojson encoding of the message (proto field names, relations included).
+type FieldFunc func(doc gjson.Result) any
+
+var (
+	operations sync.Map
+	fieldFuncs sync.Map
+)
 
 func init() {
 	RegisterOperation("split", split)
@@ -22,6 +30,14 @@ func init() {
 // any operation registered with the same name.
 func RegisterOperation(name string, fn OperationFunc) {
 	operations.Store(name, fn)
+}
+
+// RegisterFieldFunc makes a function usable in place of a JSON path in
+// fields, e.g. `sku:sku_function`. A registered name takes precedence over
+// the JSON path of the same name. It replaces any function registered with
+// the same name.
+func RegisterFieldFunc(name string, fn FieldFunc) {
+	fieldFuncs.Store(name, fn)
 }
 
 // split splits a string by arg, and keeps the original string
@@ -62,9 +78,27 @@ func (op Operation) Apply(value any) any {
 
 // Field is a field to index with potential operations
 type Field struct {
-	Name       string
+	Name string
+	// JSONPath is a gjson path, or the name of a function registered with
+	// RegisterFieldFunc
 	JSONPath   string
 	Operations []Operation
+}
+
+// Value extracts the field from a document and applies its operations
+func (f Field) Value(doc gjson.Result) any {
+	var v any
+	if fn, ok := fieldFuncs.Load(f.JSONPath); ok {
+		v = fn.(FieldFunc)(doc)
+	} else {
+		v = doc.Get(f.JSONPath).Value()
+	}
+
+	for _, op := range f.Operations {
+		v = op.Apply(v)
+	}
+
+	return v
 }
 
 // GetIndex returns the index option of a message, nil if it has none

@@ -146,6 +146,14 @@ protokvmeili.RegisterOperation("trim_suffix", func(value any, arg string) any {
 })
 ```
 
+To compute a field from the whole document, register a function and use its name in place of the path, e.g. `sku:sku_function`. It gets the full protojson document (relations included), and operations can still follow:
+
+```go
+protokvmeili.RegisterFieldFunc("sku_function", func(doc gjson.Result) any {
+	return doc.Get("brand").String() + "-" + doc.Get("sku").String()
+})
+```
+
 ## Browse stored data
 
 `kvlens` is a terminal UI for the stored messages. Its sidebar lists every model with a storage option. The main view lists a model's keys; open one to see the decoded record, with one tab per relation.
