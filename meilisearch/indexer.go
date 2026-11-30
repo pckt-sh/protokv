@@ -91,12 +91,12 @@ func (i *Indexer) Sync(ctx context.Context, name protoreflect.FullName) error {
 		settings.Pagination = &ms.Pagination{MaxTotalHits: idx.MaxTotalHits}
 	}
 
-	task, err := index.UpdateSettingsWithContext(ctx, settings)
+	task, err := index.UpdateSettings(ctx, settings)
 	if err != nil {
 		return err
 	}
 
-	if _, err := index.WaitForTaskWithContext(ctx, task.TaskUID, i.interval); err != nil {
+	if _, err := index.WaitForTask(ctx, task.TaskUID, i.interval); err != nil {
 		return err
 	}
 
@@ -144,7 +144,7 @@ func (i *Indexer) Sync(ctx context.Context, name protoreflect.FullName) error {
 				batch = append(batch, doc)
 			}
 
-			task, err := index.AddDocumentsWithContext(ctx, batch, nil)
+			task, err := index.AddDocuments(ctx, batch, nil)
 			if err != nil {
 				return err
 			}
@@ -163,7 +163,7 @@ func (i *Indexer) Sync(ctx context.Context, name protoreflect.FullName) error {
 		return nil
 	}
 
-	_, err = index.WaitForTaskWithContext(ctx, taskId, i.interval)
+	_, err = index.WaitForTask(ctx, taskId, i.interval)
 	return err
 }
 
